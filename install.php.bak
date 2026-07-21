@@ -1,0 +1,733 @@
+<?php
+/**
+ * Ticket Manager - Installation Script
+ * 
+ * Questo script:
+ * 1. Crea il database (se non esiste)
+ * 2. Importa lo schema SQL
+ * 3. Inserisce i dati di base
+ * 4. Verifica l'installazione
+ */
+
+// Imposta il timeout a 5 minuti
+set_time_limit(300);
+
+// Mostra gli errori
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+// Header HTML
+function showHeader($title = 'Installazione Ticket Manager') {
+    echo "<html lang='it'>";
+    echo "<head>";
+    echo "    <meta charset='UTF-8'>";
+    echo "    <meta name='viewport' content='width=device-width, initial-scale=1.0'>";
+    echo "    <title>$title</title>";
+    echo "    <link href='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css' rel='stylesheet'>";
+    echo "    <link rel='stylesheet' href='https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css'>";
+    echo "    <style>";
+    echo "        body { padding-top: 2rem; }";
+    echo "        .install-step { margin-bottom: 2rem; }";
+    echo "        .step-success { color: #28a745; }";
+    echo "        .step-error { color: #dc3545; }";
+    echo "        .step-warning { color: #ffc107; }";
+    echo "        pre { background: #f8f9fa; padding: 1rem; border-radius: 0.25rem; overflow-x: auto; }";
+    echo "    </style>";
+    echo "</head>";
+    echo "<body>";
+    echo "    <div class='container'>";
+    echo "        <div class='row justify-content-center'>";
+    echo "            <div class='col-md-8'>";
+    echo "                <div class='card'>";
+    echo "                    <div class='card-header text-center'>";
+    echo "                        <h2><i class='bi bi-ticket-perforated me-2'></i>Ticket Manager</h2>";
+    echo "                        <p class='text-muted mb-0'>Installazione</p>";
+    echo "                    </div>";
+    echo "                    <div class='card-body'>";
+}
+
+// Footer HTML
+function showFooter() {
+    echo "                    </div>";
+    echo "                </div>";
+    echo "            </div>";
+    echo "        </div>";
+    echo "    </div>";
+    echo "    <script src='https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js'></script>";
+    echo "</body>";
+    echo "</html>";
+}
+
+// Mostra un passo
+function showStep($title, $status, $message = '', $details = '') {
+    $icon = '';
+    $class = '';
+    
+    switch ($status) {
+        case 'success':
+            $icon = '<i class="bi bi-check-circle-fill step-success"></i>';
+            $class = 'text-success';
+            break;
+        case 'error':
+            $icon = '<i class="bi bi-x-circle-fill step-error"></i>';
+            $class = 'text-danger';
+            break;
+        case 'warning':
+            $icon = '<i class="bi bi-exclamation-triangle-fill step-warning"></i>';
+            $class = 'text-warning';
+            break;
+        default:
+            $icon = '<i class="bi bi-hourglass-split"></i>';
+            $class = 'text-secondary';
+    }
+    
+    echo "<div class='install-step'>";
+    echo "    <h5 class='d-flex align-items-center $class'>";
+    echo "        $icon $title";
+    echo "    </h5>";
+    
+    if ($message) {
+        echo "    <p>$message</p>";
+    }
+    
+    if ($details) {
+        echo "    <pre class='text-muted small'>$details</pre>";
+    }
+    
+    echo "</div>";
+}
+
+// Mostra il form di configurazione
+function showConfigForm($error = null) {
+    showHeader('Configurazione Database');
+    
+    if ($error) {
+        echo "<div class='alert alert-danger'>$error</div>";
+    }
+    
+    echo "<p>Inserisci le credenziali del database MySQL per procedere con l'installazione.</p>";
+    echo "<form method='post' action='install.php?step=1'>";
+    echo "    <input type='hidden' name='install' value='1'>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='db_host' class='form-label'>Host Database</label>";
+    echo "        <input type='text' class='form-control' id='db_host' name='db_host' value='localhost' required>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='db_name' class='form-label'>Nome Database</label>";
+    echo "        <input type='text' class='form-control' id='db_name' name='db_name' value='ticket_manager' required>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='db_user' class='form-label'>Utente Database</label>";
+    echo "        <input type='text' class='form-control' id='db_user' name='db_user' value='root' required>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='db_pass' class='form-label'>Password Database</label>";
+    echo "        <input type='password' class='form-control' id='db_pass' name='db_pass'>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='db_charset' class='form-label'>Charset</label>";
+    echo "        <input type='text' class='form-control' id='db_charset' name='db_charset' value='utf8mb4' required>";
+    echo "    </div>";
+    echo "    <div class='d-grid gap-2'>";
+    echo "        <button type='submit' class='btn btn-primary btn-lg'>";
+    echo "            <i class='bi bi-arrow-right me-2'></i> Continua";
+    echo "        </button>";
+    echo "    </div>";
+    echo "</form>";
+    
+    showFooter();
+    exit();
+}
+
+// Mostra il form di configurazione sito
+function showSiteConfigForm($dbConfig, $error = null) {
+    showHeader('Configurazione Sito');
+    
+    if ($error) {
+        echo "<div class='alert alert-danger'>$error</div>";
+    }
+    
+    echo "<p>Configura le impostazioni base del sito.</p>";
+    echo "<form method='post' action='install.php?step=2'>";
+    
+    // Pass database config
+    foreach ($dbConfig as $key => $value) {
+        echo "<input type='hidden' name='$key' value='" . htmlspecialchars($value) . "'>";
+    }
+    
+    echo "    <div class='mb-3'>";
+    echo "        <label for='site_name' class='form-label'>Nome Sito</label>";
+    echo "        <input type='text' class='form-control' id='site_name' name='site_name' value='Ticket Manager' required>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='site_url' class='form-label'>URL Sito</label>";
+    echo "        <input type='url' class='form-control' id='site_url' name='site_url' value='http://localhost/ticket-manager' required>";
+    echo "        <small class='form-text text-muted'>URL completo senza slash finale (es: https://tuaazienda.it/ticket-manager)</small>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='site_email' class='form-label'>Email Sito</label>";
+    echo "        <input type='email' class='form-control' id='site_email' name='site_email' value='supporto@tuaazienda.it' required>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='admin_email' class='form-label'>Email Admin</label>";
+    echo "        <input type='email' class='form-control' id='admin_email' name='admin_email' value='admin@tuaazienda.it' required>";
+    echo "    </div>";
+    echo "    <div class='mb-3'>";
+    echo "        <label for='admin_password' class='form-label'>Password Admin</label>";
+    echo "        <input type='password' class='form-control' id='admin_password' name='admin_password' value='' required>";
+    echo "        <small class='form-text text-muted'>Password per l'utente amministratore</small>";
+    echo "    </div>";
+    echo "    <div class='d-grid gap-2'>";
+    echo "        <button type='submit' class='btn btn-primary btn-lg'>";
+    echo "            <i class='bi bi-arrow-right me-2'></i> Installa";
+    echo "        </button>";
+    echo "    </div>";
+    echo "</form>";
+    
+    showFooter();
+    exit();
+}
+
+// Mostra la pagina di completamento
+function showCompletionPage($dbConfig, $siteConfig) {
+    showHeader('Installazione Completata');
+    
+    echo "<div class='alert alert-success'>";
+    echo "    <h4 class='alert-heading'><i class='bi bi-check-circle-fill me-2'></i> Installazione completata con successo!</h4>";
+    echo "    <p>Il Ticket Manager è pronto per essere utilizzato.</p>";
+    echo "</div>";
+    
+    echo "<div class='mb-4'>";
+    echo "    <h5>Prossimi passi:</h5>";
+    echo "    <ol>";
+    echo "        <li>Accedi con le credenziali admin:</li>";
+    echo "        <ul>";
+    echo "            <li><strong>Email:</strong> " . htmlspecialchars($siteConfig['admin_email']);
+    echo "            <li><strong>Password:</strong> ******** (quella che hai inserito)</li>";
+    echo "        </ul>";
+    echo "        <li>Configura le impostazioni email (SMTP/IMAP) in <strong>Impostazioni</strong></li>";
+    echo "        <li>Crea utenti staff e clienti</li>";
+    echo "        <li>Configura le aziende e i domini in <strong>Aziende</strong></li>";
+    echo "        <li>Imposta il cronjob per il monitoraggio email:</li>";
+    echo "        <pre>*/5 * * * * curl -s \"" . htmlspecialchars($siteConfig['site_url']) . "/email/fetch_emails.php?cron_key=YOUR_CRON_KEY\" >/dev/null 2>&1</pre>";
+    echo "    </ol>";
+    echo "</div>";
+    
+    echo "<div class='d-grid gap-2'>";
+    echo "    <a href='" . htmlspecialchars($siteConfig['site_url']) . "/login' class='btn btn-primary btn-lg'>";
+    echo "        <i class='bi bi-box-arrow-in-right me-2'></i> Vai al Login";
+    echo "    </a>";
+    echo "</div>";
+    
+    // Mostra la configurazione
+    echo "<div class='mt-4'>";
+    echo "    <h5>Configurazione:</h5>";
+    echo "    <div class='card'>";
+    echo "        <div class='card-body'>";
+    echo "            <pre>" . print_r($dbConfig + $siteConfig, true) . "</pre>";
+    echo "        </div>";
+    echo "    </div>";
+    echo "</div>";
+    
+    showFooter();
+    exit();
+}
+
+// Esegui una query
+function executeQuery($connection, $sql) {
+    try {
+        $result = $connection->query($sql);
+        if ($result === false) {
+            return ['success' => false, 'error' => $connection->error];
+        }
+        return ['success' => true, 'result' => $result];
+    } catch (Exception $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
+// Crea il database
+function createDatabase($host, $user, $pass, $name, $charset) {
+    try {
+        $connection = new mysqli($host, $user, $pass);
+        
+        if ($connection->connect_error) {
+            return ['success' => false, 'error' => 'Connessione fallita: ' . $connection->connect_error];
+        }
+        
+        // Crea il database
+        $sql = "CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET $charset COLLATE utf8mb4_unicode_ci";
+        $result = executeQuery($connection, $sql);
+        
+        if (!$result['success']) {
+            $connection->close();
+            return $result;
+        }
+        
+        $connection->close();
+        return ['success' => true, 'message' => "Database '$name' creato con successo."];
+    } catch (Exception $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
+// Importa lo schema SQL
+function importSchema($host, $user, $pass, $name, $charset) {
+    try {
+        $connection = new mysqli($host, $user, $pass, $name);
+        
+        if ($connection->connect_error) {
+            return ['success' => false, 'error' => 'Connessione fallita: ' . $connection->connect_error];
+        }
+        
+        // Leggi il file SQL
+        $sqlFile = __DIR__ . '/database/ticket_manager.sql';
+        if (!file_exists($sqlFile)) {
+            $connection->close();
+            return ['success' => false, 'error' => "File SQL non trovato: $sqlFile"];
+        }
+        
+        $sqlContent = file_get_contents($sqlFile);
+        
+        // Dividi le query
+        $queries = explode(';', $sqlContent);
+        $errors = [];
+        $successCount = 0;
+        
+        foreach ($queries as $query) {
+            $query = trim($query);
+            if (empty($query)) {
+                continue;
+            }
+            
+            $result = executeQuery($connection, $query);
+            if ($result['success']) {
+                $successCount++;
+            } else {
+                $errors[] = $result['error'];
+            }
+        }
+        
+        $connection->close();
+        
+        if (!empty($errors)) {
+            return [
+                'success' => false,
+                'error' => 'Errori durante l\'importazione:',
+                'errors' => $errors,
+                'completed' => $successCount
+            ];
+        }
+        
+        return ['success' => true, 'message' => "Schema importato con successo ($successCount query eseguite)."];
+    } catch (Exception $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
+// Verifica l'installazione
+function verifyInstallation($host, $user, $pass, $name) {
+    try {
+        $connection = new mysqli($host, $user, $pass, $name);
+        
+        if ($connection->connect_error) {
+            return ['success' => false, 'error' => 'Connessione fallita: ' . $connection->connect_error];
+        }
+        
+        $requiredTables = [
+            'roles', 'users', 'categories', 'priorities', 'tickets',
+            'ticket_messages', 'attachments', 'ticket_logs', 'settings',
+            'companies', 'company_domains', 'api_keys', 'api_tokens',
+            'api_logs', 'api_rate_limits', 'password_reset_tokens',
+            'csrf_tokens', 'remember_tokens', 'staff_categories',
+            'ticket_message_reads'
+        ];
+        
+        $missingTables = [];
+        $existingTables = [];
+        
+        foreach ($requiredTables as $table) {
+            $result = $connection->query("SHOW TABLES LIKE '$table'");
+            if ($result && $result->num_rows > 0) {
+                $existingTables[] = $table;
+            } else {
+                $missingTables[] = $table;
+            }
+        }
+        
+        $connection->close();
+        
+        if (!empty($missingTables)) {
+            return [
+                'success' => false,
+                'error' => 'Tabelle mancanti:',
+                'missing' => $missingTables,
+                'existing' => $existingTables
+            ];
+        }
+        
+        return [
+            'success' => true,
+            'message' => 'Tutte le tabelle sono state create correttamente.',
+            'tables' => $existingTables
+        ];
+    } catch (Exception $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
+// Crea il file di configurazione
+function createConfigFile($dbConfig, $siteConfig) {
+    $configContent = <<<EOL
+<?php
+/**
+ * Ticket Manager - Configuration File
+ * Generated by installation script on " . date('Y-m-d H:i:s') . "
+ */
+
+// ======================
+// DATABASE CONFIGURATION
+// ======================
+define('DB_HOST', '{$dbConfig['db_host']}');
+define('DB_NAME', '{$dbConfig['db_name']}');
+define('DB_USER', '{$dbConfig['db_user']}');
+define('DB_PASS', '{$dbConfig['db_pass']}');
+define('DB_CHARSET', '{$dbConfig['db_charset']}');
+
+// ======================
+// SITE CONFIGURATION
+// ======================
+define('SITE_NAME', '{$siteConfig['site_name']}');
+define('SITE_URL', '{$siteConfig['site_url']}');
+define('SITE_EMAIL', '{$siteConfig['site_email']}');
+
+// ======================
+// PATH CONFIGURATION
+// ======================
+define('BASE_PATH', __DIR__);
+define('ASSETS_PATH', BASE_PATH . '/assets');
+define('UPLOADS_PATH', BASE_PATH . '/uploads');
+define('ATTACHMENTS_PATH', UPLOADS_PATH . '/attachments');
+
+// ======================
+// EMAIL CONFIGURATION (SMTP)
+// ======================
+define('SMTP_HOST', '');
+define('SMTP_PORT', 587);
+define('SMTP_USER', '');
+define('SMTP_PASS', '');
+define('SMTP_ENCRYPTION', null);
+
+// ======================
+// IMAP CONFIGURATION
+// ======================
+define('IMAP_HOST', '');
+define('IMAP_USER', '');
+define('IMAP_PASS', '');
+define('IMAP_EMAIL', '');
+
+// ======================
+// CRONJOB CONFIGURATION
+// ======================
+define('CRON_KEY', bin2hex(random_bytes(32)));
+
+// ======================
+// SECURITY CONFIGURATION
+// ======================
+define('SESSION_TIMEOUT', 3600);
+define('MAX_LOGIN_ATTEMPTS', 5);
+define('LOGIN_LOCKOUT_TIME', 900);
+
+// ======================
+// reCAPTCHA CONFIGURATION
+// ======================
+define('RECAPTCHA_ENABLED', false);
+define('RECAPTCHA_SITE_KEY', '');
+define('RECAPTCHA_SECRET_KEY', '');
+define('RECAPTCHA_VERSION', 'v3');
+
+// ======================
+// OAUTH CONFIGURATION (Microsoft)
+// ======================
+define('OAUTH_MICROSOFT_ENABLED', false);
+define('OAUTH_MICROSOFT_CLIENT_ID', '');
+define('OAUTH_MICROSOFT_CLIENT_SECRET', '');
+define('OAUTH_MICROSOFT_TENANT_ID', 'common');
+
+// ======================
+// TICKET CONFIGURATION
+// ======================
+define('TICKET_PREFIX', 'TKT');
+define('MAX_ATTACHMENT_SIZE', 10 * 1024 * 1024);
+define('ALLOWED_ATTACHMENT_TYPES', ['jpg', 'jpeg', 'png', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'zip', 'rar']);
+
+// ======================
+// DEBUG CONFIGURATION
+// ======================
+define('DEBUG', false);
+
+// ======================
+// ERROR REPORTING
+// ======================
+if (DEBUG) {
+    error_reporting(E_ALL);
+    ini_set('display_errors', 1);
+} else {
+    error_reporting(0);
+    ini_set('display_errors', 0);
+    ini_set('log_errors', 1);
+    ini_set('error_log', BASE_PATH . '/error.log');
+}
+
+// ======================
+// AUToload Classes
+// ======================
+spl_autoload_register(function (\$class) {
+    \$file = BASE_PATH . '/includes/classes/' . \$class . '.php';
+    if (file_exists(\$file)) {
+        require \$file;
+    }
+});
+EOL;
+    
+    // Sostituisci i placeholder
+    foreach ($dbConfig as $key => $value) {
+        $configContent = str_replace('{' . $key . '}', addslashes($value), $configContent);
+    }
+    foreach ($siteConfig as $key => $value) {
+        $configContent = str_replace('{' . $key . '}', addslashes($value), $configContent);
+    }
+    
+    // Scrivi il file
+    $configPath = __DIR__ . '/config.php';
+    if (file_put_contents($configPath, $configContent)) {
+        return ['success' => true, 'message' => "File di configurazione creato: $configPath"];
+    }
+    
+    return ['success' => false, 'error' => "Impossibile scrivere il file: $configPath"];
+}
+
+// Crea l'utente admin
+function createAdminUser($host, $user, $pass, $name, $adminEmail, $adminPassword) {
+    try {
+        $connection = new mysqli($host, $user, $pass, $name);
+        
+        if ($connection->connect_error) {
+            return ['success' => false, 'error' => 'Connessione fallita: ' . $connection->connect_error];
+        }
+        
+        // Hash password
+        $passwordHash = password_hash($adminPassword, PASSWORD_BCRYPT);
+        
+        // Get admin role
+        $result = $connection->query("SELECT id FROM roles WHERE name = 'admin'");
+        if (!$result || $result->num_rows === 0) {
+            $connection->close();
+            return ['success' => false, 'error' => 'Ruolo admin non trovato.'];
+        }
+        
+        $role = $result->fetch_assoc();
+        $roleId = $role['id'];
+        
+        // Get generic company
+        $result = $connection->query("SELECT id FROM companies WHERE name = 'Generico'");
+        $companyId = null;
+        if ($result && $result->num_rows > 0) {
+            $company = $result->fetch_assoc();
+            $companyId = $company['id'];
+        }
+        
+        // Check if user already exists
+        $result = $connection->query("SELECT id FROM users WHERE email = '$adminEmail'");
+        if ($result && $result->num_rows > 0) {
+            $connection->close();
+            return ['success' => true, 'message' => 'Utente admin già esiste.'];
+        }
+        
+        // Extract name parts
+        $nameParts = explode(' ', $adminEmail);
+        $firstName = 'Admin';
+        $lastName = '';
+        
+        if (strpos($adminEmail, '@') !== false) {
+            $emailParts = explode('@', $adminEmail);
+            $username = $emailParts[0];
+            $nameParts = explode('.', $username);
+            $firstName = ucfirst($nameParts[0] ?? 'Admin');
+            $lastName = ucfirst($nameParts[1] ?? '');
+        }
+        
+        // Insert user
+        $sql = "INSERT INTO users (role_id, company_id, email, password, first_name, last_name, is_active) ";
+        $sql .= "VALUES ($roleId, $companyId, '$adminEmail', '$passwordHash', '$firstName', '$lastName', 1)";
+        
+        $result = $connection->query($sql);
+        
+        if (!$result) {
+            $connection->close();
+            return ['success' => false, 'error' => 'Errore nella creazione utente: ' . $connection->error];
+        }
+        
+        $connection->close();
+        return ['success' => true, 'message' => "Utente admin creato: $adminEmail"];
+    } catch (Exception $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
+// ======================
+// MAIN INSTALLATION FLOW
+// ======================
+
+// Step 0: Check if already installed
+if (file_exists(__DIR__ . '/config.php')) {
+    showHeader('Installazione');
+    echo "<div class='alert alert-warning'>";
+    echo "    <h4 class='alert-heading'><i class='bi bi-exclamation-triangle-fill me-2'></i> Attenzione!</h4>";
+    echo "    <p>Il file di configurazione esiste già. Se vuoi reinstallare, elimina prima il file <code>config.php</code>.</p>";
+    echo "    <div class='d-grid gap-2'>";
+    echo "        <a href='login.php' class='btn btn-primary'>Vai al Login</a>";
+    echo "    </div>";
+    echo "</div>";
+    showFooter();
+    exit();
+}
+
+// Step 1: Show database config form
+if (!isset($_POST['install']) || !isset($_GET['step']) || $_GET['step'] == 0) {
+    showConfigForm();
+}
+
+// Step 1: Process database config
+if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
+    showHeader('Installazione in corso...');
+    
+    $dbConfig = [
+        'db_host' => $_POST['db_host'] ?? '',
+        'db_name' => $_POST['db_name'] ?? '',
+        'db_user' => $_POST['db_user'] ?? '',
+        'db_pass' => $_POST['db_pass'] ?? '',
+        'db_charset' => $_POST['db_charset'] ?? 'utf8mb4'
+    ];
+    
+    // Validate
+    if (empty($dbConfig['db_host']) || empty($dbConfig['db_name']) || empty($dbConfig['db_user'])) {
+        showConfigForm('Tutti i campi sono obbligatori.');
+    }
+    
+    // Show progress
+    echo "<h4>Configurazione Database</h4>";
+    
+    // Create database
+    showStep('Creazione database', 'default', 'Creazione del database ' . htmlspecialchars($dbConfig['db_name']) . '...');
+    $result = createDatabase($dbConfig['db_host'], $dbConfig['db_user'], $dbConfig['db_pass'], $dbConfig['db_name'], $dbConfig['db_charset']);
+    showStep('Creazione database', $result['success'] ? 'success' : 'error', 
+             $result['success'] ? $result['message'] : $result['error']);
+    
+    if (!$result['success']) {
+        echo "<div class='d-grid gap-2'>";
+        echo "    <a href='install.php' class='btn btn-secondary'>Torna indietro</a>";
+        echo "</div>";
+        showFooter();
+        exit();
+    }
+    
+    // Import schema
+    showStep('Importazione schema', 'default', 'Importazione dello schema SQL...');
+    $result = importSchema($dbConfig['db_host'], $dbConfig['db_user'], $dbConfig['db_pass'], $dbConfig['db_name'], $dbConfig['db_charset']);
+    showStep('Importazione schema', $result['success'] ? 'success' : 'error', 
+             $result['success'] ? $result['message'] : ($result['error'] . '<br>' . implode('<br>', $result['errors'] ?? [])));
+    
+    if (!$result['success']) {
+        echo "<div class='d-grid gap-2'>";
+        echo "    <a href='install.php' class='btn btn-secondary'>Torna indietro</a>";
+        echo "</div>";
+        showFooter();
+        exit();
+    }
+    
+    // Verify installation
+    showStep('Verifica installazione', 'default', 'Verifica delle tabelle create...');
+    $result = verifyInstallation($dbConfig['db_host'], $dbConfig['db_user'], $dbConfig['db_pass'], $dbConfig['db_name']);
+    showStep('Verifica installazione', $result['success'] ? 'success' : 'error', 
+             $result['success'] ? $result['message'] : ($result['error'] . '<br>Tabelle mancanti: ' . implode(', ', $result['missing'] ?? [])));
+    
+    if (!$result['success']) {
+        echo "<div class='d-grid gap-2'>";
+        echo "    <a href='install.php' class='btn btn-secondary'>Torna indietro</a>";
+        echo "</div>";
+        showFooter();
+        exit();
+    }
+    
+    // Go to site config
+    showSiteConfigForm($dbConfig);
+}
+
+// Step 2: Process site config and create admin
+if (isset($_POST['install']) && isset($_GET['step']) && $_GET['step'] == 2) {
+    showHeader('Installazione in corso...');
+    
+    $dbConfig = [
+        'db_host' => $_POST['db_host'] ?? '',
+        'db_name' => $_POST['db_name'] ?? '',
+        'db_user' => $_POST['db_user'] ?? '',
+        'db_pass' => $_POST['db_pass'] ?? '',
+        'db_charset' => $_POST['db_charset'] ?? 'utf8mb4'
+    ];
+    
+    $siteConfig = [
+        'site_name' => $_POST['site_name'] ?? 'Ticket Manager',
+        'site_url' => rtrim($_POST['site_url'] ?? 'http://localhost/ticket-manager', '/'),
+        'site_email' => $_POST['site_email'] ?? 'supporto@tuaazienda.it',
+        'admin_email' => $_POST['admin_email'] ?? 'admin@tuaazienda.it',
+        'admin_password' => $_POST['admin_password'] ?? ''
+    ];
+    
+    // Validate
+    if (empty($siteConfig['admin_password'])) {
+        showSiteConfigForm($dbConfig, 'La password admin è obbligatoria.');
+    }
+    
+    echo "<h4>Configurazione Sito</h4>";
+    
+    // Create config file
+    showStep('Creazione file di configurazione', 'default', 'Creazione del file config.php...');
+    $result = createConfigFile($dbConfig, $siteConfig);
+    showStep('Creazione file di configurazione', $result['success'] ? 'success' : 'error', 
+             $result['success'] ? $result['message'] : $result['error']);
+    
+    if (!$result['success']) {
+        echo "<div class='d-grid gap-2'>";
+        echo "    <a href='install.php?step=1' class='btn btn-secondary'>Torna indietro</a>";
+        echo "</div>";
+        showFooter();
+        exit();
+    }
+    
+    // Create admin user
+    showStep('Creazione utente admin', 'default', 'Creazione dell\'utente amministratore...');
+    $result = createAdminUser(
+        $dbConfig['db_host'],
+        $dbConfig['db_user'],
+        $dbConfig['db_pass'],
+        $dbConfig['db_name'],
+        $siteConfig['admin_email'],
+        $siteConfig['admin_password']
+    );
+    showStep('Creazione utente admin', $result['success'] ? 'success' : 'error', 
+             $result['success'] ? $result['message'] : $result['error']);
+    
+    if (!$result['success']) {
+        echo "<div class='alert alert-warning'>";
+        echo "    <p>L'utente admin non è stato creato, ma puoi crearlo manualmente dopo il login.</p>";
+        echo "</div>";
+    }
+    
+    // Show completion page
+    showCompletionPage($dbConfig, $siteConfig);
+}
+
+// Default: Show config form
+showConfigForm();

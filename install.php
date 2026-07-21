@@ -220,26 +220,25 @@ function showCompletionPage($dbConfig, $siteConfig) {
     echo "    </a>";
     echo "</div>";
     
-    // Mostra la configurazione
-    echo "<div class='mt-4'>";
-    echo "    <h5>Configurazione:</h5>";
-    echo "    <div class='card'>";
-    echo "        <div class='card-body'>";
-    echo "            <pre>" . print_r($dbConfig + $siteConfig, true) . "</pre>";
-    echo "        </div>";
-    echo "    </div>";
-    echo "</div>";
-    
     showFooter();
     exit();
 }
 
-// Esegui una query
-function executeQuery($connection, $sql) {
+// Esegui una query su un database specifico
+function executeQuery($host, $user, $pass, $dbname, $sql) {
     try {
+        $connection = new mysqli($host, $user, $pass, $dbname);
+        
+        if ($connection->connect_error) {
+            return ['success' => false, 'error' => 'Connessione fallita: ' . $connection->connect_error];
+        }
+        
         $result = $connection->query($sql);
+        $error = $connection->error;
+        $connection->close();
+        
         if ($result === false) {
-            return ['success' => false, 'error' => $connection->error];
+            return ['success' => false, 'error' => $error];
         }
         return ['success' => true, 'result' => $result];
     } catch (Exception $e) {
@@ -258,11 +257,12 @@ function createDatabase($host, $user, $pass, $name, $charset) {
         
         // Crea il database
         $sql = "CREATE DATABASE IF NOT EXISTS `$name` CHARACTER SET $charset COLLATE utf8mb4_unicode_ci";
-        $result = executeQuery($connection, $sql);
+        $result = $connection->query($sql);
         
-        if (!$result['success']) {
+        if ($result === false) {
+            $error = $connection->error;
             $connection->close();
-            return $result;
+            return ['success' => false, 'error' => "Errore nella creazione del database: $error"];
         }
         
         $connection->close();
@@ -290,32 +290,70 @@ function importSchema($host, $user, $pass, $name, $charset) {
         
         $sqlContent = file_get_contents($sqlFile);
         
-        // Dividi le query
-        $queries = explode(';', $sqlContent);
+        // Pulisci il contenuto: rimuovi commenti e USE database
+        $sqlContent = preg_replace('/--.*\n/', '', $sqlContent);
+        $sqlContent = preg_replace('/USE.*;/', '', $sqlContent);
+        $sqlContent = preg_replace('/\s+/', ' ', $sqlContent);
+        
+        // Dividi le query (considerando i punti e virgola dentro gli apici)
+        $queries = [];
+        $currentQuery = '';
+        $inString = false;
+        $stringChar = '';
+        
+        for ($i = 0; $i < strlen($sqlContent); $i++) {
+            $char = $sqlContent[$i];
+            
+            if ($char === "'" || $char === '"') {
+                if ($inString) {
+                    if ($char === $stringChar) {
+                        $inString = false;
+                    }
+                } else {
+                    $inString = true;
+                    $stringChar = $char;
+                }
+            }
+            
+            if (!$inString && $char === ';') {
+                $currentQuery = trim($currentQuery);
+                if (!empty($currentQuery)) {
+                    $queries[] = $currentQuery;
+                }
+                $currentQuery = '';
+            } else {
+                $currentQuery .= $char;
+            }
+        }
+        
+        // Esegui le query una per una
         $errors = [];
         $successCount = 0;
         
         foreach ($queries as $query) {
-            $query = trim($query);
             if (empty($query)) {
                 continue;
             }
             
-            $result = executeQuery($connection, $query);
-            if ($result['success']) {
-                $successCount++;
+            $result = $connection->query($query);
+            if ($result === false) {
+                $errors[] = ['query' => substr($query, 0, 100) . '...', 'error' => $connection->error];
             } else {
-                $errors[] = $result['error'];
+                $successCount++;
             }
         }
         
         $connection->close();
         
         if (!empty($errors)) {
+            $errorMessages = [];
+            foreach ($errors as $error) {
+                $errorMessages[] = "Errore in: " . $error['query'] . " - " . $error['error'];
+            }
             return [
                 'success' => false,
                 'error' => 'Errori durante l\'importazione:',
-                'errors' => $errors,
+                'errors' => $errorMessages,
                 'completed' => $successCount
             ];
         }
@@ -539,14 +577,17 @@ function createAdminUser($host, $user, $pass, $name, $adminEmail, $adminPassword
         }
         
         // Check if user already exists
-        $result = $connection->query("SELECT id FROM users WHERE email = '$adminEmail'");
+        $stmt = $connection->prepare("SELECT id FROM users WHERE email = ?");
+        $stmt->bind_param("s", $adminEmail);
+        $stmt->execute();
+        $result = $stmt->get_result();
+        
         if ($result && $result->num_rows > 0) {
             $connection->close();
             return ['success' => true, 'message' => 'Utente admin già esiste.'];
         }
         
-        // Extract name parts
-        $nameParts = explode(' ', $adminEmail);
+        // Extract name parts from email
         $firstName = 'Admin';
         $lastName = '';
         
@@ -559,10 +600,10 @@ function createAdminUser($host, $user, $pass, $name, $adminEmail, $adminPassword
         }
         
         // Insert user
-        $sql = "INSERT INTO users (role_id, company_id, email, password, first_name, last_name, is_active) ";
-        $sql .= "VALUES ($roleId, $companyId, '$adminEmail', '$passwordHash', '$firstName', '$lastName', 1)";
+        $stmt = $connection->prepare("INSERT INTO users (role_id, company_id, email, password, first_name, last_name, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)");
+        $stmt->bind_param("iissss", $roleId, $companyId, $adminEmail, $passwordHash, $firstName, $lastName);
         
-        $result = $connection->query($sql);
+        $result = $stmt->execute();
         
         if (!$result) {
             $connection->close();
@@ -604,11 +645,11 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
     showHeader('Installazione in corso...');
     
     $dbConfig = [
-        'db_host' => $_POST['db_host'] ?? '',
-        'db_name' => $_POST['db_name'] ?? '',
-        'db_user' => $_POST['db_user'] ?? '',
+        'db_host' => trim($_POST['db_host'] ?? ''),
+        'db_name' => trim($_POST['db_name'] ?? ''),
+        'db_user' => trim($_POST['db_user'] ?? ''),
         'db_pass' => $_POST['db_pass'] ?? '',
-        'db_charset' => $_POST['db_charset'] ?? 'utf8mb4'
+        'db_charset' => trim($_POST['db_charset'] ?? 'utf8mb4')
     ];
     
     // Validate
@@ -640,7 +681,11 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
              $result['success'] ? $result['message'] : ($result['error'] . '<br>' . implode('<br>', $result['errors'] ?? [])));
     
     if (!$result['success']) {
+        echo "<div class='alert alert-warning'>";
+        echo "    <p>Si sono verificati errori durante l'importazione. Potrebbe essere necessario eseguire manualmente alcune query.</p>";
+        echo "</div>";
         echo "<div class='d-grid gap-2'>";
+        echo "    <a href='install.php?step=1' class='btn btn-primary'>Continua comunque</a>";
         echo "    <a href='install.php' class='btn btn-secondary'>Torna indietro</a>";
         echo "</div>";
         showFooter();
@@ -654,7 +699,11 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
              $result['success'] ? $result['message'] : ($result['error'] . '<br>Tabelle mancanti: ' . implode(', ', $result['missing'] ?? [])));
     
     if (!$result['success']) {
+        echo "<div class='alert alert-warning'>";
+        echo "    <p>Alcune tabelle mancanti. Potrebbe essere necessario eseguire manualmente alcune query.</p>";
+        echo "</div>";
         echo "<div class='d-grid gap-2'>";
+        echo "    <a href='install.php?step=1' class='btn btn-primary'>Continua comunque</a>";
         echo "    <a href='install.php' class='btn btn-secondary'>Torna indietro</a>";
         echo "</div>";
         showFooter();
@@ -670,18 +719,18 @@ if (isset($_POST['install']) && isset($_GET['step']) && $_GET['step'] == 2) {
     showHeader('Installazione in corso...');
     
     $dbConfig = [
-        'db_host' => $_POST['db_host'] ?? '',
-        'db_name' => $_POST['db_name'] ?? '',
-        'db_user' => $_POST['db_user'] ?? '',
+        'db_host' => trim($_POST['db_host'] ?? ''),
+        'db_name' => trim($_POST['db_name'] ?? ''),
+        'db_user' => trim($_POST['db_user'] ?? ''),
         'db_pass' => $_POST['db_pass'] ?? '',
-        'db_charset' => $_POST['db_charset'] ?? 'utf8mb4'
+        'db_charset' => trim($_POST['db_charset'] ?? 'utf8mb4')
     ];
     
     $siteConfig = [
-        'site_name' => $_POST['site_name'] ?? 'Ticket Manager',
+        'site_name' => trim($_POST['site_name'] ?? 'Ticket Manager'),
         'site_url' => rtrim($_POST['site_url'] ?? 'http://localhost/ticket-manager', '/'),
-        'site_email' => $_POST['site_email'] ?? 'supporto@tuaazienda.it',
-        'admin_email' => $_POST['admin_email'] ?? 'admin@tuaazienda.it',
+        'site_email' => trim($_POST['site_email'] ?? 'supporto@tuaazienda.it'),
+        'admin_email' => trim($_POST['admin_email'] ?? 'admin@tuaazienda.it'),
         'admin_password' => $_POST['admin_password'] ?? ''
     ];
     
