@@ -17,6 +17,11 @@ ini_set('display_errors', 1);
 ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
+// Start session for storing config between steps
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 // Header HTML
 function showHeader($title = 'Installazione Ticket Manager') {
     echo "<html lang='it'>";
@@ -293,7 +298,6 @@ function importSchema($host, $user, $pass, $name, $charset) {
         // Pulisci il contenuto: rimuovi commenti e USE database
         $sqlContent = preg_replace('/--.*\n/', '', $sqlContent);
         $sqlContent = preg_replace('/USE.*;/', '', $sqlContent);
-        $sqlContent = preg_replace('/\s+/', ' ', $sqlContent);
         
         // Dividi le query (considerando i punti e virgola dentro gli apici)
         $queries = [];
@@ -359,6 +363,134 @@ function importSchema($host, $user, $pass, $name, $charset) {
         }
         
         return ['success' => true, 'message' => "Schema importato con successo ($successCount query eseguite)."];
+    } catch (Exception $e) {
+        return ['success' => false, 'error' => $e->getMessage()];
+    }
+}
+
+// Inserisce i dati di base
+function insertDefaultData($host, $user, $pass, $name) {
+    try {
+        $connection = new mysqli($host, $user, $pass, $name);
+        
+        if ($connection->connect_error) {
+            return ['success' => false, 'error' => 'Connessione fallita: ' . $connection->connect_error];
+        }
+        
+        $errors = [];
+        $inserted = [];
+        
+        // Check and insert roles
+        $result = $connection->query("SELECT COUNT(*) as count FROM roles");
+        $row = $result->fetch_assoc();
+        if ($row['count'] == 0) {
+            $sql = "INSERT INTO roles (id, name, description) VALUES 
+                    (1, 'admin', 'Amministratore del sistema'),
+                    (2, 'staff', 'Operatore del supporto'),
+                    (3, 'client', 'Cliente')";
+            if (!$connection->query($sql)) {
+                $errors[] = "Errore inserimento ruoli: " . $connection->error;
+            } else {
+                $inserted[] = "Ruoli inseriti";
+            }
+        } else {
+            $inserted[] = "Ruoli già presenti";
+        }
+        
+        // Check and insert categories
+        $result = $connection->query("SELECT COUNT(*) as count FROM categories");
+        $row = $result->fetch_assoc();
+        if ($row['count'] == 0) {
+            $sql = "INSERT INTO categories (id, name, description) VALUES 
+                    (1, 'Problema Tecnico', 'Problemi tecnici generici'),
+                    (2, 'Richesta Supporto', 'Richieste di assistenza'),
+                    (3, 'Bug', 'Segnalazione bug'),
+                    (4, 'Nuova Funzionalità', 'Richieste di nuove funzionalità'),
+                    (5, 'Altro', 'Altre richieste')";
+            if (!$connection->query($sql)) {
+                $errors[] = "Errore inserimento categorie: " . $connection->error;
+            } else {
+                $inserted[] = "Categorie inserite";
+            }
+        } else {
+            $inserted[] = "Categorie già presenti";
+        }
+        
+        // Check and insert priorities
+        $result = $connection->query("SELECT COUNT(*) as count FROM priorities");
+        $row = $result->fetch_assoc();
+        if ($row['count'] == 0) {
+            $sql = "INSERT INTO priorities (id, name, level, color) VALUES 
+                    (1, 'Alta', 1, '#dc3545'),
+                    (2, 'Media', 2, '#ffc107'),
+                    (3, 'Bassa', 3, '#28a745')";
+            if (!$connection->query($sql)) {
+                $errors[] = "Errore inserimento priorità: " . $connection->error;
+            } else {
+                $inserted[] = "Priorità inserite";
+            }
+        } else {
+            $inserted[] = "Priorità già presenti";
+        }
+        
+        // Check and insert generic company
+        $result = $connection->query("SELECT COUNT(*) as count FROM companies WHERE name = 'Generico'");
+        $row = $result->fetch_assoc();
+        if ($row['count'] == 0) {
+            $sql = "INSERT INTO companies (id, name, description) VALUES 
+                    (1, 'Generico', 'Azienda generica per clienti non associati')";
+            if (!$connection->query($sql)) {
+                $errors[] = "Errore inserimento azienda generica: " . $connection->error;
+            } else {
+                $inserted[] = "Azienda generica inserita";
+            }
+        } else {
+            $inserted[] = "Azienda generica già presente";
+        }
+        
+        // Check and insert settings
+        $result = $connection->query("SELECT COUNT(*) as count FROM settings");
+        $row = $result->fetch_assoc();
+        if ($row['count'] == 0) {
+            $sql = "INSERT INTO settings (key, value, description) VALUES 
+                    ('site_name', 'Ticket Manager', 'Nome del sito'),
+                    ('site_email', 'supporto@tuaazienda.it', 'Email di supporto'),
+                    ('recaptcha_enabled', '0', 'Abilita reCAPTCHA'),
+                    ('recaptcha_site_key', '', 'Chiave sito reCAPTCHA'),
+                    ('recaptcha_secret_key', '', 'Chiave segreta reCAPTCHA'),
+                    ('recaptcha_version', 'v3', 'Versione reCAPTCHA (v2 o v3)'),
+                    ('oauth_microsoft_enabled', '0', 'Abilita OAuth Microsoft'),
+                    ('oauth_microsoft_client_id', '', 'Client ID OAuth Microsoft'),
+                    ('oauth_microsoft_client_secret', '', 'Client Secret OAuth Microsoft'),
+                    ('oauth_microsoft_tenant_id', 'common', 'Tenant ID OAuth Microsoft'),
+                    ('ticket_auto_assign', '0', 'Assegna automaticamente i ticket allo staff'),
+                    ('email_notifications_enabled', '1', 'Abilita notifiche email'),
+                    ('max_attachment_size', '10485760', 'Dimensione massima allegati (10MB)')";
+            if (!$connection->query($sql)) {
+                $errors[] = "Errore inserimento impostazioni: " . $connection->error;
+            } else {
+                $inserted[] = "Impostazioni inserite";
+            }
+        } else {
+            $inserted[] = "Impostazioni già presenti";
+        }
+        
+        $connection->close();
+        
+        if (!empty($errors)) {
+            return [
+                'success' => false,
+                'error' => 'Errori durante l\'inserimento dati:',
+                'errors' => $errors,
+                'inserted' => $inserted
+            ];
+        }
+        
+        return [
+            'success' => true,
+            'message' => 'Dati di base inseriti con successo.',
+            'inserted' => $inserted
+        ];
     } catch (Exception $e) {
         return ['success' => false, 'error' => $e->getMessage()];
     }
@@ -657,6 +789,9 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
         showConfigForm('Tutti i campi sono obbligatori.');
     }
     
+    // Store config in session
+    $_SESSION['install_db_config'] = $dbConfig;
+    
     // Show progress
     echo "<h4>Configurazione Database</h4>";
     
@@ -684,12 +819,18 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
         echo "<div class='alert alert-warning'>";
         echo "    <p>Si sono verificati errori durante l'importazione. Potrebbe essere necessario eseguire manualmente alcune query.</p>";
         echo "</div>";
-        echo "<div class='d-grid gap-2'>";
-        echo "    <a href='install.php?step=1' class='btn btn-primary'>Continua comunque</a>";
-        echo "    <a href='install.php' class='btn btn-secondary'>Torna indietro</a>";
+    }
+    
+    // Insert default data
+    showStep('Inserimento dati di base', 'default', 'Inserimento di ruoli, categorie, priorità e impostazioni...');
+    $result = insertDefaultData($dbConfig['db_host'], $dbConfig['db_user'], $dbConfig['db_pass'], $dbConfig['db_name']);
+    showStep('Inserimento dati di base', $result['success'] ? 'success' : 'error', 
+             $result['success'] ? $result['message'] : ($result['error'] . '<br>' . implode('<br>', $result['errors'] ?? [])));
+    
+    if (!$result['success']) {
+        echo "<div class='alert alert-warning'>";
+        echo "    <p>Si sono verificati errori durante l'inserimento dei dati di base.</p>";
         echo "</div>";
-        showFooter();
-        exit();
     }
     
     // Verify installation
@@ -702,12 +843,6 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
         echo "<div class='alert alert-warning'>";
         echo "    <p>Alcune tabelle mancanti. Potrebbe essere necessario eseguire manualmente alcune query.</p>";
         echo "</div>";
-        echo "<div class='d-grid gap-2'>";
-        echo "    <a href='install.php?step=1' class='btn btn-primary'>Continua comunque</a>";
-        echo "    <a href='install.php' class='btn btn-secondary'>Torna indietro</a>";
-        echo "</div>";
-        showFooter();
-        exit();
     }
     
     // Go to site config
@@ -718,13 +853,18 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
 if (isset($_POST['install']) && isset($_GET['step']) && $_GET['step'] == 2) {
     showHeader('Installazione in corso...');
     
-    $dbConfig = [
-        'db_host' => trim($_POST['db_host'] ?? ''),
-        'db_name' => trim($_POST['db_name'] ?? ''),
-        'db_user' => trim($_POST['db_user'] ?? ''),
-        'db_pass' => $_POST['db_pass'] ?? '',
-        'db_charset' => trim($_POST['db_charset'] ?? 'utf8mb4')
-    ];
+    // Get db config from session or post
+    if (isset($_SESSION['install_db_config'])) {
+        $dbConfig = $_SESSION['install_db_config'];
+    } else {
+        $dbConfig = [
+            'db_host' => trim($_POST['db_host'] ?? ''),
+            'db_name' => trim($_POST['db_name'] ?? ''),
+            'db_user' => trim($_POST['db_user'] ?? ''),
+            'db_pass' => $_POST['db_pass'] ?? '',
+            'db_charset' => trim($_POST['db_charset'] ?? 'utf8mb4')
+        ];
+    }
     
     $siteConfig = [
         'site_name' => trim($_POST['site_name'] ?? 'Ticket Manager'),
@@ -773,6 +913,9 @@ if (isset($_POST['install']) && isset($_GET['step']) && $_GET['step'] == 2) {
         echo "    <p>L'utente admin non è stato creato, ma puoi crearlo manualmente dopo il login.</p>";
         echo "</div>";
     }
+    
+    // Clear session
+    unset($_SESSION['install_db_config']);
     
     // Show completion page
     showCompletionPage($dbConfig, $siteConfig);
