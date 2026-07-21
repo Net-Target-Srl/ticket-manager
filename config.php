@@ -17,7 +17,7 @@ define('DB_CHARSET', 'utf8mb4');
 // SITE CONFIGURATION
 // ======================
 define('SITE_NAME', 'Ticket Manager');
-define('SITE_URL', 'http://localhost/ticket-manager'); // No trailing slash
+define('SITE_URL', 'http://localhost/ticket-manager');
 define('SITE_EMAIL', 'supporto@tuaazienda.it');
 
 // ======================

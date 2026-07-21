@@ -10,7 +10,7 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.+)/$ /$1 [R=301,L]
     
-    # Block access to install.php after installation
+    # Block access to install.php after installation (except from localhost)
     RewriteCond %{REQUEST_FILENAME} install.php
     RewriteCond %{REMOTE_ADDR} !^127.0.0.1$
     RewriteRule ^ - [F,L]
@@ -21,7 +21,7 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^api/(.*)$ api/index.php [QSA,L]
     
-    # Front controller (index.php)
+    # Front controller (index.php) - only if file doesn't exist
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]
