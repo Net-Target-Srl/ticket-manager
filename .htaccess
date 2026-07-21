@@ -10,6 +10,11 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteRule ^(.+)/$ /$1 [R=301,L]
     
+    # Block access to install.php after installation
+    RewriteCond %{REQUEST_FILENAME} install.php
+    RewriteCond %{REMOTE_ADDR} !^127.0.0.1$
+    RewriteRule ^ - [F,L]
+    
     # API routes - pass through to api/index.php
     RewriteCond %{REQUEST_URI} ^/api/ [NC]
     RewriteCond %{REQUEST_FILENAME} !-f
@@ -35,6 +40,11 @@
         Require all granted
     </FilesMatch>
 </Directory>
+
+# Protect install.php
+<Files "install.php">
+    Require local
+</Files>
 
 # Security headers
 <IfModule mod_headers.c>
