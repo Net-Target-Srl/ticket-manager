@@ -62,6 +62,12 @@ if ($role === 'client') {
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link <?php echo strpos($currentPage, 'admin/companies') !== false ? 'active' : ''; ?>" 
+                       href="<?php echo SITE_URL; ?>/admin/companies">
+                        <i class="bi bi-buildings me-2"></i> Aziende
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link <?php echo strpos($currentPage, 'admin/categories') !== false ? 'active' : ''; ?>" 
                        href="<?php echo SITE_URL; ?>/admin/categories">
                         <i class="bi bi-tags me-2"></i> Categorie

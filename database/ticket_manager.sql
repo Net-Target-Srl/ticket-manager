@@ -344,3 +344,53 @@ CREATE TABLE IF NOT EXISTS `api_rate_limits` (
   KEY `api_key_id` (`api_key_id`),
   CONSTRAINT `api_rate_limits_ibfk_1` FOREIGN KEY (`api_key_id`) REFERENCES `api_keys` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ======================
+-- 18. COMPANIES
+-- ======================
+CREATE TABLE IF NOT EXISTS `companies` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL,
+  `description` text DEFAULT NULL,
+  `address` varchar(255) DEFAULT NULL,
+  `city` varchar(100) DEFAULT NULL,
+  `phone` varchar(50) DEFAULT NULL,
+  `email` varchar(255) DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `name` (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Insert default company for generic tickets
+INSERT INTO `companies` (`id`, `name`, `description`) VALUES
+(1, 'Generico', 'Azienda generica per clienti non associati') 
+ON DUPLICATE KEY UPDATE `description` = VALUES(`description`);
+
+-- ======================
+-- 19. COMPANY DOMAINS
+-- ======================
+CREATE TABLE IF NOT EXISTS `company_domains` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `company_id` int(11) NOT NULL,
+  `domain` varchar(255) NOT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `domain` (`domain`),
+  KEY `company_id` (`company_id`),
+  CONSTRAINT `company_domains_ibfk_1` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ======================
+-- 20. ALTER USERS TABLE
+-- ======================
+ALTER TABLE `users` ADD COLUMN IF NOT EXISTS `company_id` int(11) DEFAULT NULL AFTER `role_id`;
+ALTER TABLE `users` ADD CONSTRAINT `users_ibfk_company` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`);
+
+-- ======================
+-- 21. ALTER TICKETS TABLE
+-- ======================
+ALTER TABLE `tickets` ADD COLUMN IF NOT EXISTS `company_id` int(11) DEFAULT NULL AFTER `user_id`;
+ALTER TABLE `tickets` ADD CONSTRAINT `tickets_ibfk_company` FOREIGN KEY (`company_id`) REFERENCES `companies` (`id`);

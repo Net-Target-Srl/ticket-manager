@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . /../includes/companies.php;
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -34,6 +35,7 @@ if ($ticketId > 0) {
 if (!$ticket) {
     header("HTTP/1.0 404 Not Found");
     include __DIR__ . '/../includes/errors/404.php';
+$company = Company::getCompanyById($ticket["company_id"]);
     exit();
 }
 
@@ -236,6 +238,11 @@ $csrfToken = Security::generateCsrfToken();
                                 </dl>
                             </div>
                             <div class="col-md-6">
+
+                                    <dt class="col-sm-4">Azienda:</dt>
+                                    <dd class="col-sm-8">
+                                        <?php echo $company ? Security::escape($company['name']) : 'N/D'; ?>
+                                    </dd>
                                 <dl class="row mb-0">
                                     <dt class="col-sm-4">Aperto il:</dt>
                                     <dd class="col-sm-8"><?php echo formatDate($ticket['created_at']); ?></dd>

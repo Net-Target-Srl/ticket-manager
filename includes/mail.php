@@ -6,6 +6,7 @@
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/security.php';
+require_once __DIR__ . '/companies.php';
 
 // Load PHPMailer if not already loaded
 if (!class_exists('PHPMailer\PHPMailer\PHPMailer')) {
@@ -262,13 +263,60 @@ class Mailer {
         $user = $db->fetch("SELECT * FROM users WHERE email = ?", [$email['from']]);
         
         if (!$user) {
-            // Send notification to admin about unregistered user
-            $this->notifyAdminAboutUnregisteredEmail($email);
-            return false;
+            // Try to find company by domain
+            $company = Company::getCompanyByEmailDomain($email['from']);
+            
+            if ($company) {
+                // Create user with company association
+                $userId = $this->createUserFromEmail($email['from'], $company['company_id']);
+                $user = $db->fetch("SELECT * FROM users WHERE id = ?", [$userId]);
+            } else {
+                // Use generic company
+                $genericCompany = Company::getGenericCompany();
+                if ($genericCompany) {
+                    $userId = $this->createUserFromEmail($email['from'], $genericCompany['id']);
+                    $user = $db->fetch("SELECT * FROM users WHERE id = ?", [$userId]);
+                } else {
+                    // Send notification to admin about unregistered user
+                    $this->notifyAdminAboutUnregisteredEmail($email);
+                    return false;
+                }
+            }
         }
         
         // Create new ticket
         return $this->createTicketFromEmail($user, $email);
+    }
+    
+    /**
+     * Create user from email (for unregistered users)
+     */
+    private function createUserFromEmail($email, $companyId) {
+        $db = db();
+        
+        // Extract name from email (before @)
+        $emailParts = explode('@', $email);
+        $username = $emailParts[0];
+        
+        // Try to extract first and last name
+        $nameParts = explode('.', $username);
+        $firstName = ucfirst($nameParts[0] ?? $username);
+        $lastName = ucfirst($nameParts[1] ?? '');
+        
+        // Get client role
+        $clientRole = $db->fetch("SELECT id FROM roles WHERE name = 'client'");
+        
+        // Insert user
+        $userId = $db->insert('users', [
+            'role_id' => $clientRole['id'],
+            'company_id' => $companyId,
+            'email' => $email,
+            'first_name' => $firstName,
+            'last_name' => $lastName,
+            'is_active' => 1
+        ]);
+        
+        return $userId;
     }
     
     /**
@@ -324,6 +372,19 @@ class Mailer {
     private function createTicketFromEmail($user, $email) {
         $db = db();
         
+        // Determine company from user or email domain
+        $companyId = $user['company_id'];
+        if (!$companyId) {
+            $company = Company::getCompanyByEmailDomain($email['from']);
+            $companyId = $company ? $company['company_id'] : null;
+        }
+        
+        // If no company found, use generic
+        if (!$companyId) {
+            $genericCompany = Company::getGenericCompany();
+            $companyId = $genericCompany ? $genericCompany['id'] : null;
+        }
+        
         // Determine category (use first available or default)
         $category = $db->fetch("SELECT * FROM categories WHERE is_active = 1 ORDER BY id LIMIT 1");
         $categoryId = $category ? $category['id'] : 1;
@@ -339,6 +400,7 @@ class Mailer {
         $ticketId = $db->insert('tickets', [
             'ticket_number' => $ticketNumber,
             'user_id' => $user['id'],
+            'company_id' => $companyId,
             'category_id' => $categoryId,
             'priority_id' => $priorityId,
             'subject' => $email['subject'],
@@ -415,6 +477,7 @@ class Mailer {
         $user = $db->fetch("SELECT * FROM users WHERE id = ?", [$ticket['user_id']]);
         $category = $db->fetch("SELECT * FROM categories WHERE id = ?", [$ticket['category_id']]);
         $priority = $db->fetch("SELECT * FROM priorities WHERE id = ?", [$ticket['priority_id']]);
+        $company = Company::getCompanyById($ticket['company_id']);
         
         $siteName = getSetting('site_name', SITE_NAME);
         $siteUrl = SITE_URL;
@@ -424,10 +487,13 @@ class Mailer {
         $message .= "Numero: " . $ticket['ticket_number'] . "\n";
         $message .= "Cliente: " . $user['first_name'] . ' ' . $user['last_name'] . "\n";
         $message .= "Email: " . $user['email'] . "\n";
+        if ($company) {
+            $message .= "Azienda: " . $company['name'] . "\n";
+        }
         $message .= "Oggetto: " . $ticket['subject'] . "\n";
         $message .= "Categoria: " . $category['name'] . "\n";
-        $message .= "Priorità: " . $priority['name'] . "\n";
-        $message .= "\nVisualizza il ticket: " . $siteUrl . "/staff/ticket_view.php?id=" . $ticket['id'];
+        $message .= "Priorità: " . $priority['name'] . "\n\n";
+        $message .= "Visualizza il ticket: " . $siteUrl . "/staff/ticket_view.php?id=" . $ticket['id'];
         
         // Get staff users that can access this category
         $staff = $db->fetchAll(
@@ -456,6 +522,7 @@ class Mailer {
         $user = $db->fetch("SELECT * FROM users WHERE id = ?", [$ticket['user_id']]);
         $category = $db->fetch("SELECT * FROM categories WHERE id = ?", [$ticket['category_id']]);
         $priority = $db->fetch("SELECT * FROM priorities WHERE id = ?", [$ticket['priority_id']]);
+        $company = Company::getCompanyById($ticket['company_id']);
         
         $siteName = getSetting('site_name', SITE_NAME);
         $siteUrl = SITE_URL;
@@ -464,6 +531,9 @@ class Mailer {
         $message = "E' stato aggiunto un nuovo messaggio al ticket:\n\n";
         $message .= "Numero: " . $ticket['ticket_number'] . "\n";
         $message .= "Cliente: " . $user['first_name'] . ' ' . $user['last_name'] . "\n";
+        if ($company) {
+            $message .= "Azienda: " . $company['name'] . "\n";
+        }
         $message .= "Oggetto: " . $ticket['subject'] . "\n";
         $message .= "Da: " . $email['from'] . "\n\n";
         $message .= "Visualizza il ticket: " . $siteUrl . "/staff/ticket_view.php?id=" . $ticket['id'];

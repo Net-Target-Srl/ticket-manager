@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../includes/database.php';
+require_once __DIR__ . /../includes/companies.php;
 require_once __DIR__ . '/../includes/security.php';
 require_once __DIR__ . '/../includes/functions.php';
 require_once __DIR__ . '/../includes/auth.php';
@@ -38,6 +39,7 @@ if (!Auth::canAccessCategory($user['id'], $ticket['category_id']) && !Auth::hasR
 }
 
 // Get ticket details
+$company = Company::getCompanyById($ticket["company_id"]);
 $category = getCategoryById($ticket['category_id']);
 $priority = getPriorityById($ticket['priority_id']);
 $client = getUserById($ticket['user_id']);
@@ -318,6 +320,11 @@ $csrfToken = Security::generateCsrfToken();
                                     <dd class="col-sm-8">
                                         <?php echo $client ? Security::escape($client['first_name'] . ' ' . $client['last_name']) : 'N/D'; ?>
                                         <?php if ($client): ?>
+
+                                    <dt class="col-sm-4">Azienda:</dt>
+                                    <dd class="col-sm-8">
+                                        <?php echo $company ? Security::escape($company['name']) : 'N/D'; ?>
+                                    </dd>
                                             <br><small class="text-muted"><?php echo Security::escape($client['email']); ?></small>
                                         <?php endif; ?>
                                     </dd>
