@@ -6,7 +6,8 @@
  * 1. Crea il database (se non esiste)
  * 2. Importa lo schema SQL
  * 3. Inserisce i dati di base
- * 4. Verifica l'installazione
+ * 4. Crea il file config.php
+ * 5. Crea l'utente admin
  */
 
 // Imposta il timeout a 5 minuti
@@ -104,7 +105,7 @@ function showStep($title, $status, $message = '', $details = '') {
 }
 
 // Mostra il form di configurazione
-function showConfigForm($error = null) {
+function showConfigForm($error = null, $dbConfig = []) {
     showHeader('Configurazione Database');
     
     if ($error) {
@@ -112,27 +113,27 @@ function showConfigForm($error = null) {
     }
     
     echo "<p>Inserisci le credenziali del database MySQL per procedere con l'installazione.</p>";
-    echo "<form method='post' action='install.php?step=1'>";
-    echo "    <input type='hidden' name='install' value='1'>";
+    echo "<form method='post' action='install.php'>";
+    echo "    <input type='hidden' name='step' value='1'>";
     echo "    <div class='mb-3'>";
     echo "        <label for='db_host' class='form-label'>Host Database</label>";
-    echo "        <input type='text' class='form-control' id='db_host' name='db_host' value='localhost' required>";
+    echo "        <input type='text' class='form-control' id='db_host' name='db_host' value='" . htmlspecialchars($dbConfig['db_host'] ?? 'localhost') . "' required>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='db_name' class='form-label'>Nome Database</label>";
-    echo "        <input type='text' class='form-control' id='db_name' name='db_name' value='ticket_manager' required>";
+    echo "        <input type='text' class='form-control' id='db_name' name='db_name' value='" . htmlspecialchars($dbConfig['db_name'] ?? 'ticket_manager') . "' required>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='db_user' class='form-label'>Utente Database</label>";
-    echo "        <input type='text' class='form-control' id='db_user' name='db_user' value='root' required>";
+    echo "        <input type='text' class='form-control' id='db_user' name='db_user' value='" . htmlspecialchars($dbConfig['db_user'] ?? 'root') . "' required>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='db_pass' class='form-label'>Password Database</label>";
-    echo "        <input type='password' class='form-control' id='db_pass' name='db_pass'>";
+    echo "        <input type='password' class='form-control' id='db_pass' name='db_pass' value='" . htmlspecialchars($dbConfig['db_pass'] ?? '') . "'>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='db_charset' class='form-label'>Charset</label>";
-    echo "        <input type='text' class='form-control' id='db_charset' name='db_charset' value='utf8mb4' required>";
+    echo "        <input type='text' class='form-control' id='db_charset' name='db_charset' value='" . htmlspecialchars($dbConfig['db_charset'] ?? 'utf8mb4') . "' required>";
     echo "    </div>";
     echo "    <div class='d-grid gap-2'>";
     echo "        <button type='submit' class='btn btn-primary btn-lg'>";
@@ -146,7 +147,7 @@ function showConfigForm($error = null) {
 }
 
 // Mostra il form di configurazione sito
-function showSiteConfigForm($dbConfig, $error = null) {
+function showSiteConfigForm($dbConfig, $error = null, $siteConfig = []) {
     showHeader('Configurazione Sito');
     
     if ($error) {
@@ -154,33 +155,34 @@ function showSiteConfigForm($dbConfig, $error = null) {
     }
     
     echo "<p>Configura le impostazioni base del sito.</p>";
-    echo "<form method='post' action='install.php?step=2'>";
+    echo "<form method='post' action='install.php'>";
     
-    // Pass database config
+    // Pass database config and step
+    echo "<input type='hidden' name='step' value='2'>";
     foreach ($dbConfig as $key => $value) {
         echo "<input type='hidden' name='$key' value='" . htmlspecialchars($value) . "'>";
     }
     
     echo "    <div class='mb-3'>";
     echo "        <label for='site_name' class='form-label'>Nome Sito</label>";
-    echo "        <input type='text' class='form-control' id='site_name' name='site_name' value='Ticket Manager' required>";
+    echo "        <input type='text' class='form-control' id='site_name' name='site_name' value='" . htmlspecialchars($siteConfig['site_name'] ?? 'Ticket Manager') . "' required>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='site_url' class='form-label'>URL Sito</label>";
-    echo "        <input type='url' class='form-control' id='site_url' name='site_url' value='http://localhost/ticket-manager' required>";
+    echo "        <input type='url' class='form-control' id='site_url' name='site_url' value='" . htmlspecialchars($siteConfig['site_url'] ?? 'http://localhost/ticket-manager') . "' required>";
     echo "        <small class='form-text text-muted'>URL completo senza slash finale (es: https://tuaazienda.it/ticket-manager)</small>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='site_email' class='form-label'>Email Sito</label>";
-    echo "        <input type='email' class='form-control' id='site_email' name='site_email' value='supporto@tuaazienda.it' required>";
+    echo "        <input type='email' class='form-control' id='site_email' name='site_email' value='" . htmlspecialchars($siteConfig['site_email'] ?? 'supporto@tuaazienda.it') . "' required>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='admin_email' class='form-label'>Email Admin</label>";
-    echo "        <input type='email' class='form-control' id='admin_email' name='admin_email' value='admin@tuaazienda.it' required>";
+    echo "        <input type='email' class='form-control' id='admin_email' name='admin_email' value='" . htmlspecialchars($siteConfig['admin_email'] ?? 'admin@tuaazienda.it') . "' required>";
     echo "    </div>";
     echo "    <div class='mb-3'>";
     echo "        <label for='admin_password' class='form-label'>Password Admin</label>";
-    echo "        <input type='password' class='form-control' id='admin_password' name='admin_password' value='' required>";
+    echo "        <input type='password' class='form-control' id='admin_password' name='admin_password' value='" . htmlspecialchars($siteConfig['admin_password'] ?? '') . "' required>";
     echo "        <small class='form-text text-muted'>Password per l'utente amministratore</small>";
     echo "    </div>";
     echo "    <div class='d-grid gap-2'>";
@@ -767,13 +769,11 @@ if (file_exists(__DIR__ . '/config.php')) {
     exit();
 }
 
-// Step 1: Show database config form
-if (!isset($_POST['install']) || !isset($_GET['step']) || $_GET['step'] == 0) {
-    showConfigForm();
-}
+// Get current step from POST or GET
+$step = isset($_POST['step']) ? (int)$_POST['step'] : (isset($_GET['step']) ? (int)$_GET['step'] : 0);
 
 // Step 1: Process database config
-if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
+if ($step == 1) {
     showHeader('Installazione in corso...');
     
     $dbConfig = [
@@ -786,11 +786,8 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
     
     // Validate
     if (empty($dbConfig['db_host']) || empty($dbConfig['db_name']) || empty($dbConfig['db_user'])) {
-        showConfigForm('Tutti i campi sono obbligatori.');
+        showConfigForm('Tutti i campi sono obbligatori.', $dbConfig);
     }
-    
-    // Store config in session
-    $_SESSION['install_db_config'] = $dbConfig;
     
     // Show progress
     echo "<h4>Configurazione Database</h4>";
@@ -825,7 +822,7 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
     showStep('Inserimento dati di base', 'default', 'Inserimento di ruoli, categorie, priorità e impostazioni...');
     $result = insertDefaultData($dbConfig['db_host'], $dbConfig['db_user'], $dbConfig['db_pass'], $dbConfig['db_name']);
     showStep('Inserimento dati di base', $result['success'] ? 'success' : 'error', 
-             $result['success'] ? $result['message'] : ($result['error'] . '<br>' . implode('<br>', $result['errors'] ?? [])));
+             $result['success'] ? $result['message'] . '<br>Dati inseriti: ' . implode(', ', $result['inserted']) : ($result['error'] . '<br>' . implode('<br>', $result['errors'] ?? [])));
     
     if (!$result['success']) {
         echo "<div class='alert alert-warning'>";
@@ -845,26 +842,22 @@ if (isset($_POST['install']) && (!isset($_GET['step']) || $_GET['step'] == 1)) {
         echo "</div>";
     }
     
-    // Go to site config
+    // Go to site config - PASS DB CONFIG AS HIDDEN FIELDS
     showSiteConfigForm($dbConfig);
 }
 
 // Step 2: Process site config and create admin
-if (isset($_POST['install']) && isset($_GET['step']) && $_GET['step'] == 2) {
+if ($step == 2) {
     showHeader('Installazione in corso...');
     
-    // Get db config from session or post
-    if (isset($_SESSION['install_db_config'])) {
-        $dbConfig = $_SESSION['install_db_config'];
-    } else {
-        $dbConfig = [
-            'db_host' => trim($_POST['db_host'] ?? ''),
-            'db_name' => trim($_POST['db_name'] ?? ''),
-            'db_user' => trim($_POST['db_user'] ?? ''),
-            'db_pass' => $_POST['db_pass'] ?? '',
-            'db_charset' => trim($_POST['db_charset'] ?? 'utf8mb4')
-        ];
-    }
+    // Get db config from POST
+    $dbConfig = [
+        'db_host' => trim($_POST['db_host'] ?? ''),
+        'db_name' => trim($_POST['db_name'] ?? ''),
+        'db_user' => trim($_POST['db_user'] ?? ''),
+        'db_pass' => $_POST['db_pass'] ?? '',
+        'db_charset' => trim($_POST['db_charset'] ?? 'utf8mb4')
+    ];
     
     $siteConfig = [
         'site_name' => trim($_POST['site_name'] ?? 'Ticket Manager'),
@@ -876,7 +869,7 @@ if (isset($_POST['install']) && isset($_GET['step']) && $_GET['step'] == 2) {
     
     // Validate
     if (empty($siteConfig['admin_password'])) {
-        showSiteConfigForm($dbConfig, 'La password admin è obbligatoria.');
+        showSiteConfigForm($dbConfig, 'La password admin è obbligatoria.', $siteConfig);
     }
     
     echo "<h4>Configurazione Sito</h4>";
@@ -913,9 +906,6 @@ if (isset($_POST['install']) && isset($_GET['step']) && $_GET['step'] == 2) {
         echo "    <p>L'utente admin non è stato creato, ma puoi crearlo manualmente dopo il login.</p>";
         echo "</div>";
     }
-    
-    // Clear session
-    unset($_SESSION['install_db_config']);
     
     // Show completion page
     showCompletionPage($dbConfig, $siteConfig);
