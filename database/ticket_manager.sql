@@ -181,7 +181,7 @@ CREATE TABLE IF NOT EXISTS `attachments` (
 -- ======================
 CREATE TABLE IF NOT EXISTS `ticket_logs` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
-  `ticket_id` int(11) NOT NULL,
+  `ticket_id` int(11) DEFAULT NULL,
   `user_id` int(11) DEFAULT NULL COMMENT 'NULL se azione automatica (es. email)',
   `action` varchar(100) NOT NULL COMMENT 'open, reply, assign, close, ecc.',
   `old_value` text DEFAULT NULL,

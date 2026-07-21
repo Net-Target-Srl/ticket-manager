@@ -14,14 +14,21 @@ require_once __DIR__ . '/includes/security.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/auth.php';
 
+// Start session if not already started
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 // Check if this is an API request
 if (strpos($_SERVER['REQUEST_URI'], '/api/') !== false) {
     require_once __DIR__ . '/api/index.php';
     exit();
 }
 
-// Check session timeout
-Auth::checkSessionTimeout();
+// Check session timeout (only if logged in)
+if (Auth::isLoggedIn()) {
+    Auth::checkSessionTimeout();
+}
 
 // Define routes
 $routes = [

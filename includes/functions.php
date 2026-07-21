@@ -276,14 +276,21 @@ function addTicketLog($ticketId, $action, $oldValue = null, $newValue = null, $u
         $userId = $_SESSION['user_id'];
     }
     
-    $db->insert('ticket_logs', [
-        'ticket_id' => $ticketId,
+    // Prepare data for insert
+    $data = [
         'user_id' => $userId,
         'action' => $action,
         'old_value' => $oldValue,
         'new_value' => $newValue,
         'ip_address' => Security::getClientIP()
-    ]);
+    ];
+    
+    // Only add ticket_id if it's not null
+    if ($ticketId !== null) {
+        $data['ticket_id'] = $ticketId;
+    }
+    
+    $db->insert('ticket_logs', $data);
 }
 
 /**
