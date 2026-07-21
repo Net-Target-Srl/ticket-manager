@@ -1,0 +1,2 @@
+# Deny all access to uploads directory
+Require all denied
