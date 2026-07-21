@@ -68,6 +68,12 @@ if ($role === 'client') {
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link <?php echo strpos($currentPage, 'admin/api_keys') !== false ? 'active' : ''; ?>" 
+                       href="<?php echo SITE_URL; ?>/admin/api_keys">
+                        <i class="bi bi-key me-2"></i> API Keys
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link <?php echo strpos($currentPage, 'admin/settings') !== false ? 'active' : ''; ?>" 
                        href="<?php echo SITE_URL; ?>/admin/settings">
                         <i class="bi bi-gear me-2"></i> Impostazioni

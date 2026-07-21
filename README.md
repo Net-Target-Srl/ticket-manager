@@ -337,3 +337,326 @@ Questo software è sviluppato da **Net-Target Srl** per uso interno.
 - Supporto allegati
 - reCAPTCHA opzionale
 - Cronjob per monitoraggio email
+
+---
+
+## 🔌 API RESTful
+
+Il Ticket Manager include un'**API RESTful** per permettere a sistemi esterni di interagire con il sistema di gestione ticket.
+
+### 🔐 Autenticazione API
+
+L'API supporta due metodi di autenticazione:
+
+#### 1. **API Key (Semplice)**
+Includi l'API Key nell'header delle richieste:
+```
+X-API-KEY: tua_api_key
+```
+
+#### 2. **Token Bearer (Consigliato)**
+1. Ottieni un token:
+```bash
+POST /api/v1/auth
+Content-Type: application/json
+
+{
+    "grant_type": "client_credentials",
+    "client_id": "tua_api_key",
+    "client_secret": "tua_api_secret"
+}
+```
+
+2. Usa il token nelle richieste:
+```
+Authorization: Bearer tuo_token
+```
+
+### 📡 Endpoint Disponibili
+
+#### **Autenticazione**
+| Metodo | Endpoint | Descrizione |
+|--------|----------|-------------|
+| POST | `/api/v1/auth` | Ottieni token di accesso |
+
+#### **Ticket**
+| Metodo | Endpoint | Descrizione |
+|--------|----------|-------------|
+| GET | `/api/v1/tickets` | Elenca tutti i ticket |
+| GET | `/api/v1/tickets/{id}` | Ottieni dettagli di un ticket |
+| GET | `/api/v1/tickets?number={number}` | Ottieni ticket per numero |
+| POST | `/api/v1/tickets` | Crea un nuovo ticket |
+| PUT/PATCH | `/api/v1/tickets/{id}` | Aggiorna un ticket |
+| DELETE | `/api/v1/tickets/{id}` | Chiudi un ticket |
+
+#### **Utenti**
+| Metodo | Endpoint | Descrizione |
+|--------|----------|-------------|
+| GET | `/api/v1/users` | Elenca tutti gli utenti |
+| GET | `/api/v1/users/{id}` | Ottieni dettagli di un utente |
+| POST | `/api/v1/users` | Crea un nuovo utente |
+| PUT/PATCH | `/api/v1/users/{id}` | Aggiorna un utente |
+
+#### **Categorie**
+| Metodo | Endpoint | Descrizione |
+|--------|----------|-------------|
+| GET | `/api/v1/categories` | Elenca tutte le categorie |
+| GET | `/api/v1/categories/{id}` | Ottieni dettagli di una categoria |
+| POST | `/api/v1/categories` | Crea una nuova categoria |
+| PUT/PATCH | `/api/v1/categories/{id}` | Aggiorna una categoria |
+| DELETE | `/api/v1/categories/{id}` | Elimina una categoria |
+
+#### **Priorità**
+| Metodo | Endpoint | Descrizione |
+|--------|----------|-------------|
+| GET | `/api/v1/priorities` | Elenca tutte le priorità |
+| GET | `/api/v1/priorities/{id}` | Ottieni dettagli di una priorità |
+
+### 📝 Esempi di Utilizzo
+
+#### 1. Creare un Ticket
+```bash
+POST /api/v1/tickets
+Content-Type: application/json
+Authorization: Bearer tuo_token
+
+{
+    "subject": "Problema con il login",
+    "message": "Non riesco ad accedere al sistema",
+    "category_id": 1,
+    "priority_id": 2,
+    "attachments": [
+        {
+            "name": "screenshot.png",
+            "url": "https://esempio.com/screenshot.png",
+            "size": 102400,
+            "mime_type": "image/png"
+        }
+    ]
+}
+```
+
+#### 2. Ottenere i Ticket di un Utente
+```bash
+GET /api/v1/tickets?user_id=123
+Authorization: Bearer tuo_token
+```
+
+#### 3. Aggiornare un Ticket
+```bash
+PUT /api/v1/tickets/456
+Content-Type: application/json
+Authorization: Bearer tuo_token
+
+{
+    "status": "resolved",
+    "message": "Il problema è stato risolto",
+    "assigned_to": 789
+}
+```
+
+#### 4. Ottenere Dettagli di un Ticket
+```bash
+GET /api/v1/tickets/456
+Authorization: Bearer tuo_token
+```
+
+### 🔧 Gestione API Keys
+
+Le API Keys possono essere create e gestite dal **Pannello Admin > API Keys**:
+
+1. **Crea una nuova API Key**:
+   - Assegna un nome descrittivo
+   - Seleziona l'utente associato (opzionale)
+   - Imposta i permessi (es. `tickets:read`, `tickets:create`)
+   - Configura IP Whitelist (opzionale)
+   - Imposta Rate Limit (default: 100 richieste/ora)
+
+2. **Permessi Disponibili**:
+   - `tickets:read` - Leggere i ticket
+   - `tickets:create` - Creare ticket
+   - `tickets:update` - Aggiornare ticket
+   - `tickets:delete` - Eliminare ticket
+   - `users:read` - Leggere gli utenti
+   - `users:create` - Creare utenti
+   - `categories:read` - Leggere le categorie
+   - `categories:create` - Creare categorie
+   - `api_keys:read` - Leggere le API Keys
+   - `api_keys:create` - Creare API Keys
+
+3. **Revocare o Eliminare**:
+   - **Revoca**: Disattiva temporaneamente l'API Key
+   - **Elimina**: Rimuovi definitivamente l'API Key
+
+### 📊 Rate Limiting
+
+- **Default**: 100 richieste/ora per API Key
+- **Configurabile**: Può essere modificato per ogni API Key
+- **Response**: `429 Too Many Requests` quando il limite è superato
+
+### 🛡️ Sicurezza API
+
+- **HTTPS**: Consigliato per tutte le richieste API
+- **IP Whitelist**: Opzionale per limitare l'accesso da IP specifici
+- **Token Scadenza**: I token hanno una scadenza (default: 1 ora)
+- **API Key Scadenza**: Opzionale per limitare la validità delle chiavi
+- **Logging**: Tutte le richieste API vengono loggate
+
+### 📄 Formato Risposta
+
+Tutte le risposte API seguono questo formato:
+
+**Successo:**
+```json
+{
+    "success": true,
+    "status": 200,
+    "data": { ... },
+    "message": "Operazione completata con successo",
+    "timestamp": "2024-01-01T12:00:00+00:00"
+}
+```
+
+**Errore:**
+```json
+{
+    "success": false,
+    "status": 400,
+    "error": "Messaggio di errore",
+    "errors": ["Errore 1", "Errore 2"],
+    "timestamp": "2024-01-01T12:00:00+00:00"
+}
+```
+
+### 🔄 Paginazione
+
+Per gli endpoint che restituiscono liste (es. `/tickets`, `/users`):
+
+```bash
+GET /api/v1/tickets?limit=10&offset=0
+```
+
+Risposta:
+```json
+{
+    "success": true,
+    "status": 200,
+    "data": {
+        "tickets": [...],
+        "pagination": {
+            "total": 100,
+            "limit": 10,
+            "offset": 0
+        }
+    }
+}
+```
+
+### 📚 SDK di Esempio
+
+Ecco un esempio di SDK in PHP per interagire con l'API:
+
+```php
+<?php
+class TicketManagerClient {
+    private $baseUrl;
+    private $apiKey;
+    private $apiSecret;
+    private $token;
+    
+    public function __construct($baseUrl, $apiKey, $apiSecret) {
+        $this->baseUrl = rtrim($baseUrl, '/');
+        $this->apiKey = $apiKey;
+        $this->apiSecret = $apiSecret;
+    }
+    
+    public function authenticate() {
+        $url = $this->baseUrl . '/api/v1/auth';
+        $data = [
+            'grant_type' => 'client_credentials',
+            'client_id' => $this->apiKey,
+            'client_secret' => $this->apiSecret
+        ];
+        
+        $response = $this->request('POST', $url, $data);
+        if ($response['success']) {
+            $this->token = $response['data']['access_token'];
+            return true;
+        }
+        return false;
+    }
+    
+    public function createTicket($subject, $message, $categoryId = 1, $priorityId = 3) {
+        $url = $this->baseUrl . '/api/v1/tickets';
+        $data = [
+            'subject' => $subject,
+            'message' => $message,
+            'category_id' => $categoryId,
+            'priority_id' => $priorityId
+        ];
+        
+        return $this->request('POST', $url, $data);
+    }
+    
+    public function getTicket($ticketId) {
+        $url = $this->baseUrl . '/api/v1/tickets/' . $ticketId;
+        return $this->request('GET', $url);
+    }
+    
+    public function getTickets($params = []) {
+        $url = $this->baseUrl . '/api/v1/tickets?' . http_build_query($params);
+        return $this->request('GET', $url);
+    }
+    
+    private function request($method, $url, $data = []) {
+        $ch = curl_init();
+        
+        $headers = [
+            'Content-Type: application/json',
+            'Authorization: Bearer ' . $this->token
+        ];
+        
+        switch ($method) {
+            case 'GET':
+                curl_setopt($ch, CURLOPT_URL, $url);
+                break;
+            case 'POST':
+            case 'PUT':
+            case 'PATCH':
+            case 'DELETE':
+                curl_setopt($ch, CURLOPT_URL, $url);
+                curl_setopt($ch, CURLOPT_POST, true);
+                if ($method !== 'POST') {
+                    curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+                }
+                curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($data));
+                break;
+        }
+        
+        curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
+        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+        curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+        
+        $response = curl_exec($ch);
+        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        
+        return json_decode($response, true);
+    }
+}
+
+// Utilizzo
+$client = new TicketManagerClient('https://tuaazienda.it/ticket-manager', 'API_KEY', 'API_SECRET');
+$client->authenticate();
+
+// Creare un ticket
+$result = $client->createTicket('Problema test', 'Questo è un messaggio di test');
+print_r($result);
+
+// Ottenere i ticket
+$tickets = $client->getTickets(['limit' => 10]);
+print_r($tickets);
+?>
+```
+
+---

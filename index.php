@@ -9,6 +9,12 @@ require_once __DIR__ . '/includes/security.php';
 require_once __DIR__ . '/includes/functions.php';
 require_once __DIR__ . '/includes/auth.php';
 
+// Check if this is an API request
+if (strpos($_SERVER['REQUEST_URI'], '/api/') !== false) {
+    require_once __DIR__ . '/api/index.php';
+    exit();
+}
+
 // Check session timeout
 Auth::checkSessionTimeout();
 
@@ -39,6 +45,7 @@ $routes = [
     'admin/dashboard' => 'admin/dashboard.php',
     'admin/users' => 'admin/users.php',
     'admin/categories' => 'admin/categories.php',
+    'admin/api_keys' => 'admin/api_keys.php',
     'admin/settings' => 'admin/settings.php',
     
     // Email routes (for cronjob)

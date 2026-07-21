@@ -272,3 +272,75 @@ CREATE TABLE IF NOT EXISTS `ticket_message_reads` (
   CONSTRAINT `ticket_message_reads_ibfk_1` FOREIGN KEY (`message_id`) REFERENCES `ticket_messages` (`id`),
   CONSTRAINT `ticket_message_reads_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ======================
+-- 14. API KEYS
+-- ======================
+CREATE TABLE IF NOT EXISTS `api_keys` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `user_id` int(11) DEFAULT NULL COMMENT 'NULL for system-wide keys',
+  `name` varchar(100) NOT NULL COMMENT 'Name of the API key',
+  `key` varchar(64) NOT NULL COMMENT 'API key hash',
+  `secret` varchar(64) DEFAULT NULL COMMENT 'API secret (for OAuth-like flow)',
+  `permissions` text DEFAULT NULL COMMENT 'JSON array of permissions',
+  `ip_whitelist` text DEFAULT NULL COMMENT 'JSON array of allowed IPs',
+  `rate_limit` int(11) DEFAULT 100 COMMENT 'Requests per hour',
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `last_used` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `expires_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `key` (`key`),
+  KEY `user_id` (`user_id`),
+  CONSTRAINT `api_keys_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ======================
+-- 15. API TOKENS
+-- ======================
+CREATE TABLE IF NOT EXISTS `api_tokens` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `api_key_id` int(11) NOT NULL,
+  `token` varchar(64) NOT NULL COMMENT 'JWT or random token',
+  `token_hash` varchar(255) NOT NULL COMMENT 'Hash of the token',
+  `expires_at` timestamp NOT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `token_hash` (`token_hash`),
+  KEY `api_key_id` (`api_key_id`),
+  CONSTRAINT `api_tokens_ibfk_1` FOREIGN KEY (`api_key_id`) REFERENCES `api_keys` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ======================
+-- 16. API LOGS
+-- ======================
+CREATE TABLE IF NOT EXISTS `api_logs` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `api_key_id` int(11) DEFAULT NULL,
+  `endpoint` varchar(255) NOT NULL,
+  `method` varchar(10) NOT NULL,
+  `request_data` text DEFAULT NULL,
+  `response_data` text DEFAULT NULL,
+  `status_code` int(11) NOT NULL,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `user_agent` varchar(255) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `api_key_id` (`api_key_id`),
+  KEY `endpoint` (`endpoint`),
+  KEY `created_at` (`created_at`),
+  CONSTRAINT `api_logs_ibfk_1` FOREIGN KEY (`api_key_id`) REFERENCES `api_keys` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ======================
+-- 17. API RATE LIMITS
+-- ======================
+CREATE TABLE IF NOT EXISTS `api_rate_limits` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `api_key_id` int(11) NOT NULL,
+  `request_count` int(11) NOT NULL DEFAULT 0,
+  `window_start` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `api_key_id` (`api_key_id`),
+  CONSTRAINT `api_rate_limits_ibfk_1` FOREIGN KEY (`api_key_id`) REFERENCES `api_keys` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
