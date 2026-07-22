@@ -137,19 +137,19 @@ if (!Auth::isLoggedIn()) {
 $userRole = $_SESSION['role'];
 
 // Check role-based access
-if (strpos($request, 'admin/') === 0 && $userRole !== 'admin') {
+if (strpos($request, 'admin') === 0 && $userRole !== 'admin') {
     header("HTTP/1.0 403 Forbidden");
     include __DIR__ . '/includes/errors/403.php';
     exit();
 }
 
-if (strpos($request, 'staff/') === 0 && !in_array($userRole, ['admin', 'staff'])) {
+if (strpos($request, 'staff') === 0 && !in_array($userRole, ['admin', 'staff'])) {
     header("HTTP/1.0 403 Forbidden");
     include __DIR__ . '/includes/errors/403.php';
     exit();
 }
 
-if (strpos($request, 'client/') === 0 && !in_array($userRole, ['admin', 'staff', 'client'])) {
+if (strpos($request, 'client') === 0 && !in_array($userRole, ['admin', 'staff', 'client'])) {
     header("HTTP/1.0 403 Forbidden");
     include __DIR__ . '/includes/errors/403.php';
     exit();
