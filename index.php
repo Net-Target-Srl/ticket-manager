@@ -56,8 +56,8 @@ $routes = [
     'staff/ticket/reply' => 'staff/ticket_reply.php',
     
     // Admin routes
-    'admin' => 'admin/dashboard.php',
-    'admin/' => 'admin/dashboard.php',
+    'admin' => 'admin/dashboard',
+    'admin/' => 'admin/dashboard',
     'admin/dashboard' => 'admin/dashboard.php',
     'admin/users' => 'admin/users.php',
     'admin/companies' => 'admin/companies.php',
@@ -76,6 +76,13 @@ $routes = [
 // Get requested URL
 $request = $_GET['url'] ?? '';
 $request = trim($request, '/');
+
+// Handle redirect for base admin/staff/client routes to their dashboards
+// This prevents ERR_TOO_MANY_REDIRECTS by ensuring consistent URL structure
+if (in_array($request, ['admin', 'staff', 'client'])) {
+    Security::redirect(SITE_URL . '/' . $request . '/dashboard');
+    exit();
+}
 
 // Check if route exists
 $file = null;
